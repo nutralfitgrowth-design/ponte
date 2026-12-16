@@ -47,6 +47,15 @@ export const GUIAS = {
   ],
 };
 
+// Guia do Lovable para quem recebeu a Ponte já configurada.
+export function guiaLovableGerenciado(dono) {
+  return [
+    GUIAS.lovable[0], GUIAS.lovable[1],
+    { t: `Escolha a conta ${dono}`, d: `Clique em Add account e escolha ${dono}. Se ela não aparecer, ou se o GitHub pedir aprovação, avise a Nutralfit e espere a liberação.` },
+    { t: `Clique em Connect ao lado de ${dono}`, d: 'O Lovable cria o repositório sozinho. Quando aparecer Connected, está pronto.' },
+  ];
+}
+
 // Percebe quando a chave colada é de outro serviço.
 const FORMATOS = [['github', 'GitHub', /^(github_pat_|gh[pousr]_)/], ['openrouter', 'OpenRouter', /^sk-or-/], ['groq', 'Groq', /^gsk_/], ['gemini', 'Gemini', /^AIza/]];
 export function chaveTrocada(servico, chave) {
