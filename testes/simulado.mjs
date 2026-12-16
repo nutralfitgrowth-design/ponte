@@ -43,6 +43,7 @@ export function criar(arquivos) {
 export const PROJETO = {
   'package.json': '{\n  "name": "clinica-sorriso",\n  "dependencies": { "react": "^18.3.1" }\n}\n',
   'index.html': '<div id="root"></div>\n',
+  'vite.config.ts': 'import { defineConfig } from "vite";\nexport default defineConfig({});\n',
   '.env': 'SEGREDO=nao-pode-vazar\n',
   'package-lock.json': '{}\n',
   'src/App.tsx': 'import Index from "./pages/Index";\n\nexport default function App() {\n  return <Index />;\n}\n',

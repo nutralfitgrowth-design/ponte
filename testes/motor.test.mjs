@@ -95,3 +95,9 @@ test('modelos: só os gratuitos e de texto', async () => {
 });
 test('parar interrompe', async () => { const { gh } = cena([VERDE]); const a = new AbortController(); a.abort(); await assert.rejects(rodar(gh, { signal: a.signal }), { name: 'AbortError' }); });
 test('diff', () => { const d = diff('a\nb\nc', 'a\nB\nc\nd'); assert.deepEqual([d.mais, d.menos], [2, 1]); });
+
+test('reconhece projeto do Lovable e recusa outro repositório', async () => {
+  const { pareceLovable } = await import('../extensao/lib/agente.js');
+  assert.ok(pareceLovable(['vite.config.ts', 'src/App.tsx', 'index.html']));
+  assert.ok(!pareceLovable(['extensao/manifest.json', 'README.md', 'package.json']));
+});
