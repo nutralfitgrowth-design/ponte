@@ -95,13 +95,32 @@ export async function conectar(prov, { chave, base }) {
   return modelos;
 }
 
+// Pede pouco raciocínio antes de responder: a alteração sai bem mais rápido.
+function pensarPouco(prov, modelo) {
+  if (prov === 'gemini') return { reasoning_effort: 'low' };
+  if (prov === 'openrouter') return { reasoning: { effort: 'low' } };
+  if (prov === 'groq' && /gpt-oss/.test(modelo)) return { reasoning_effort: 'low' };
+  return {};
+}
+const semPensarPouco = new Set(); // modelos que recusaram o ajuste
+
 async function chamar(prov, con, modelo, mensagens, signal) {
+  const k = `${prov}|${modelo}`;
+  try { return await chamarUma(prov, con, modelo, mensagens, signal, !semPensarPouco.has(k)); }
+  catch (e) {
+    if (!(e instanceof ErroIA) || e.status !== 400 || semPensarPouco.has(k) || !pensarPouco(prov, modelo).reasoning_effort && !pensarPouco(prov, modelo).reasoning) throw e;
+    semPensarPouco.add(k);
+    return chamarUma(prov, con, modelo, mensagens, signal, false);
+  }
+}
+
+async function chamarUma(prov, con, modelo, mensagens, signal, curto) {
   const limite = AbortSignal.timeout(240000);
   let r, j;
   try {
     r = await fetch((con.base || PROVEDORES[prov].base) + '/chat/completions', {
       method: 'POST', headers: cabecalhos(prov, con.chave), signal: signal ? AbortSignal.any([signal, limite]) : limite,
-      body: JSON.stringify({ model: modelo, messages: mensagens, temperature: 0.2 }),
+      body: JSON.stringify({ model: modelo, messages: mensagens, temperature: 0.2, ...(curto ? pensarPouco(prov, modelo) : {}) }),
     });
     if (!r.ok) throw await lerErro(r, prov);
     j = await r.json();

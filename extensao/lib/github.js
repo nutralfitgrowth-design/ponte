@@ -14,6 +14,24 @@ function explicar(status, msg, headers) {
   return `GitHub respondeu ${status}: ${msg || 'erro desconhecido'}`;
 }
 
+// Lê um .tar já descompactado. Devolve caminho -> bytes, sem a pasta de cima que o GitHub acrescenta.
+export function lerTar(b) {
+  const arqs = new Map(), dec = new TextDecoder();
+  const str = (a, n) => { const s = b.subarray(a, a + n), z = s.indexOf(0); return dec.decode(z < 0 ? s : s.subarray(0, z)); };
+  let i = 0, longo = null;
+  while (i + 512 <= b.length && b[i] !== 0) {
+    const tam = parseInt(str(i + 124, 12).trim() || '0', 8) || 0, tipo = String.fromCharCode(b[i + 156] || 48), ini = i + 512;
+    const pre = str(i + 257, 5) === 'ustar' ? str(i + 345, 155) : '';
+    const nome = pre ? `${pre}/${str(i, 100)}` : str(i, 100);
+    if (tipo === 'x') longo = dec.decode(b.subarray(ini, ini + tam)).match(/(?:^|\n)\d+ path=([^\n]*)\n/)?.[1] ?? null;
+    else if (tipo === 'L') longo = str(ini, tam);
+    else if (tipo === 'g') { /* cabeçalho global do pacote */ }
+    else { if (tipo === '0') arqs.set((longo || nome).replace(/^[^/]+\//, ''), b.subarray(ini, ini + tam)); longo = null; }
+    i = ini + Math.ceil(tam / 512) * 512;
+  }
+  return arqs;
+}
+
 const ref = (b) => b.split('/').map(encodeURIComponent).join('/');
 
 export class GitHub {
@@ -67,6 +85,27 @@ export class GitHub {
     const arquivos = new Map(arvore.tree.filter((t) => t.type === 'blob')
       .map((t) => [t.path, { path: t.path, sha: t.sha, size: t.size || 0, mode: t.mode }]));
     return { commit: object.sha, tree: commit.tree.sha, arquivos };
+  }
+
+  // Baixa o projeto inteiro numa só requisição e guarda os arquivos no cache.
+  // Bem mais rápido que pedir arquivo por arquivo. Se falhar, o chamador usa blob().
+  async carregar(repo, estado, caminhos, signal) {
+    const faltam = caminhos.filter((p) => estado.arquivos.has(p) && !this.cache.has(`${repo}:${estado.arquivos.get(p).sha}`));
+    if (faltam.length < 4) return;
+    const k = `pacote:${repo}:${estado.commit}`;
+    if (!this.cache.has(k)) {
+      const p = (async () => {
+        // Se o pacote demorar, desiste e lê arquivo por arquivo, para nunca ficar mais lento que antes.
+        const prazo = AbortSignal.timeout(20000), sinal = signal ? AbortSignal.any([signal, prazo]) : prazo;
+        const r = await fetch(`${API}/repos/${repo}/tarball/${estado.commit}`, { signal: sinal, headers: { Authorization: `Bearer ${this.token}` } });
+        if (!r.ok) throw new ErroGitHub(explicar(r.status, '', r.headers), r.status);
+        if (+(r.headers.get('content-length') || 0) > 60e6) throw new ErroGitHub('Pacote grande demais.', 0);
+        return lerTar(new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
+      })();
+      this.cache.set(k, p); p.catch(() => this.cache.delete(k));
+    }
+    const arqs = await this.cache.get(k), dec = new TextDecoder('utf-8', { ignoreBOM: true });
+    for (const p of faltam) { const b = arqs.get(p); if (b) this.cache.set(`${repo}:${estado.arquivos.get(p).sha}`, dec.decode(b)); }
   }
 
   async blob(repo, sha, signal) {

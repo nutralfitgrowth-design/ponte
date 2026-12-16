@@ -153,6 +153,8 @@ export function aplicar(acoes, arquivos, vistos) {
   return { mudancas, erros };
 }
 
+const RAPIDO = 70000; // caracteres na primeira tentativa
+
 async function emLotes(itens, n, fn) {
   let i = 0;
   await Promise.all(Array.from({ length: n }, async () => { while (i < itens.length) await fn(itens[i++]); }));
@@ -166,7 +168,12 @@ export async function propor({ gh, repo, branch, pedido, skills = [], fixados = 
     .map((f) => ({ ...f, pre: pontuar(f.path, '', pedido, fixados) })).sort((a, b) => b.pre - a.pre).slice(0, 220);
   if (!lista.length) throw new Error('Não encontrei código para alterar neste repositório.');
   const conteudos = new Map();
-  await emLotes(lista, 8, async (f) => conteudos.set(f.path, await gh.blob(repo, f.sha, signal)));
+  aoPasso('Baixando os arquivos do projeto');
+  // O pacote costuma chegar em 1 s. Se demorar, lê arquivo por arquivo; o que o pacote já trouxe vem do cache.
+  const pacote = (gh.carregar?.(repo, estado, lista.map((f) => f.path), signal) ?? Promise.resolve()).catch(() => {});
+  await Promise.race([pacote, new Promise((ok) => setTimeout(ok, 2500))]);
+  signal?.throwIfAborted();
+  await emLotes(lista, 12, async (f) => conteudos.set(f.path, await gh.blob(repo, f.sha, signal)));
   const textoPedido = [pedido, ...skills.map((s) => s.instrucao)].join('\n');
   const ordem = lista.map((f) => ({ path: f.path, n: pontuar(f.path, conteudos.get(f.path), pedido, fixados) })).sort((a, b) => b.n - a.n).map((f) => f.path);
 
@@ -176,7 +183,11 @@ export async function propor({ gh, repo, branch, pedido, skills = [], fixados = 
   const textos = anexos.filter((a) => a.tipo === 'texto').map((a) => `\n<<<ANEXO ${a.nome}>>>\n${a.dados}\n<<<FIM>>>`).join('');
   let vistos, conversa = [];
 
-  const montar = (limite) => {
+  // Primeira tentativa com só os arquivos mais ligados ao pedido: a IA responde bem mais rápido.
+  // Se ela pedir mais arquivos ou errar, as rodadas seguintes mandam o máximo que cabe.
+  let enxuto = true;
+  const montar = (cheio) => {
+    const limite = enxuto ? Math.min(cheio, RAPIDO) : cheio;
     const indice = limite < 30000 ? caminhos.slice(0, 3000) : caminhos;
     const fixo = SISTEMA.length + textoPedido.length + textos.length + indice.length + conversa.reduce((s, m) => s + m.content.length, 0);
     let livre = limite - fixo;
@@ -209,6 +220,7 @@ ${[...v].map(([p, c]) => `<<<ARQUIVO ${p}>>>\n${c}\n<<<FIM>>>`).join('\n')}`;
       conexoes, escolha, comImagem: imagens.length > 0, montar, signal,
       aoTentar: (c, falhas) => aoPasso(`${rodada ? 'Ajustando' : 'Escrevendo a alteração'} com ${c.id.split('/').pop()}${falhas ? ' (reserva)' : ''}`),
     });
+    enxuto = false;
     const p = interpretar(r.texto);
     const meta = { modelo: r.modelo, prov: r.prov };
     const responder = (msg) => { conversa = [{ role: 'assistant', content: r.texto }, { role: 'user', content: msg }]; };
