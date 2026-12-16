@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="black">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Ponte</title>
+<link rel="stylesheet" href="painel.css">
+</head>
+<body>
+<header class="topo">
+  <svg class="marca" viewBox="0 0 28 28" aria-hidden="true"><path d="M6 20C6 8 22 20 22 8"/><circle cx="6" cy="20" r="3.4"/><circle class="b" cx="22" cy="8" r="3.4"/></svg>
+  <span class="nome">Ponte</span>
+  <button class="quadro" id="tema" type="button"></button>
+</header>
+
+<main id="palco">
+  <section id="v-assistente" class="vista">
+    <svg id="fios" aria-hidden="true"></svg>
+    <div id="aviso-aba"></div>
+
+    <article class="no" id="no-projeto">
+      <h2 class="rotulo"><i class="ponto"></i>Projeto</h2>
+      <div class="miolo">
+        <ul class="portas" id="portas"></ul>
+        <button class="campo seletor" id="abrir-projetos" type="button"></button>
+      </div>
+    </article>
+
+    <article class="no" id="no-comando">
+      <h2 class="rotulo"><i class="ponto verde"></i>Comando<button class="link" id="abrir-mapa" type="button">Mapa do projeto</button></h2>
+      <div class="miolo">
+        <textarea class="campo" id="pedido" rows="5" maxlength="12000" aria-label="O que você quer mudar no site" placeholder="Descreva o que você quer mudar no site"></textarea>
+        <div id="fichas" class="fichas"></div>
+        <div class="ferramentas" id="ferramentas"></div>
+        <div class="acao">
+          <select class="campo" id="modelo" aria-label="IA usada"></select>
+          <button class="gerar" id="executar" type="button"></button>
+        </div>
+      </div>
+    </article>
+
+    <div id="resultado" aria-live="polite"></div>
+  </section>
+  <section id="v-projetos" class="vista" hidden></section>
+  <section id="v-conexoes" class="vista" hidden></section>
+  <section id="v-historico" class="vista" hidden></section>
+</main>
+
+<nav class="doca" id="doca" aria-label="Seções"></nav>
+<dialog id="folha"></dialog>
+<div id="recado" role="status"></div>
+<input type="file" id="arquivo" hidden multiple accept="image/png,image/jpeg,image/webp,.txt,.md,.csv,.json,.html,.css,.tsx,.ts,.js">
+<script type="module" src="painel.js"></script>
+</body>
+</html>
