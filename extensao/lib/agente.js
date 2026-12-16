@@ -9,6 +9,12 @@ const UI = /components\/ui\//;
 const CHAVE = /^(index\.html|package\.json|tailwind\.config\.\w+|src\/(App|main|index|router|routes\/(__root|index)|pages\/Index|styles)\.(tsx|jsx|ts|css))$/;
 
 export const legivel = (f) => TEXTO.test(f.path) && !IGNORAR.test(f.path) && !SEGREDO.test(f.path) && f.size < 150000;
+// Projetos do Lovable são apps Vite com React: têm vite.config e src/App ou src/main.
+export const pareceLovable = (caminhos) => {
+  const l = [...caminhos];
+  return l.some((p) => /^vite\.config\.(ts|js|mjs|mts)$/.test(p)) && l.some((p) => /^src\/(App|main)\.(tsx|jsx|ts|js)$/.test(p));
+};
+export const NAO_LOVABLE = (repo) => `O repositório ${repo} não é um projeto do Lovable, por isso a Ponte não acha as frases do site nele. No Lovable, abra o projeto e siga More > Developer > Git > GitHub > Connect. Depois, em Projetos, toque em Atualizar lista e escolha o repositório novo.`;
 export const caminhoValido = (p) => !!p && !/^\/|\\|(^|\/)\.\.?(\/|$)|\/\/|[\x00-\x1f]/.test(p);
 
 const simples = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -155,6 +161,7 @@ async function emLotes(itens, n, fn) {
 export async function propor({ gh, repo, branch, pedido, skills = [], fixados = [], anexos = [], conexoes, escolha, signal, aoPasso }) {
   aoPasso('Lendo o projeto no GitHub');
   const estado = await gh.estado(repo, branch, signal);
+  if (!pareceLovable(estado.arquivos.keys())) throw new Error(NAO_LOVABLE(repo));
   const lista = [...estado.arquivos.values()].filter(legivel)
     .map((f) => ({ ...f, pre: pontuar(f.path, '', pedido, fixados) })).sort((a, b) => b.pre - a.pre).slice(0, 220);
   if (!lista.length) throw new Error('Não encontrei código para alterar neste repositório.');
