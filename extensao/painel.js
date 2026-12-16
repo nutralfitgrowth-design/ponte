@@ -1,6 +1,6 @@
 import { GitHub } from './lib/github.js';
 import { PROVEDORES, ORDEM, conectar } from './lib/ia.js';
-import { propor, melhorar, legivel } from './lib/agente.js';
+import { propor, melhorar, legivel, pareceLovable, NAO_LOVABLE } from './lib/agente.js';
 import { diff } from './lib/diff.js';
 import { GUIAS, chaveTrocada, entrarOpenRouter, guiaLovableGerenciado } from './lib/guias.js';
 
@@ -35,7 +35,7 @@ const externo = (url, t) => h('a', { href: url, target: '_blank', rel: 'noopener
 const plural = (n, s) => `${n} ${s}${n === 1 ? '' : 's'}`;
 const curto = (id) => id.split('/').pop();
 let tRecado;
-function recado(t) { const r = $('#recado'); r.textContent = t; r.classList.add('visivel'); clearTimeout(tRecado); tRecado = setTimeout(() => r.classList.remove('visivel'), 3500); }
+function recado(t, ms = 3500) { const r = $('#recado'); r.textContent = t; r.classList.add('visivel'); clearTimeout(tRecado); tRecado = setTimeout(() => r.classList.remove('visivel'), ms); }
 
 /* ---------- dados (ficam só neste navegador) ---------- */
 const D = {
@@ -325,6 +325,14 @@ function usarProjeto(p) {
   if (ocupado()) return recado('Espere a alteração atual terminar.');
   if (D.projeto?.full !== p.full || D.projeto?.branch !== p.branch) { sel.fixados = []; if (exe.fase !== 'revisar') exe = { fase: 'nada', passos: [] }; }
   D.projeto = { full: p.full, branch: p.branch || p.padrao, padrao: p.padrao }; guardar('projeto');
+  conferirProjeto(D.projeto);
+}
+// Avisa na hora quando o repositório escolhido não é um projeto do Lovable.
+async function conferirProjeto(p) {
+  try {
+    const e = await gh.estado(p.full, p.branch);
+    if (D.projeto?.full === p.full && !pareceLovable(e.arquivos.keys())) recado(NAO_LOVABLE(p.full), 12000);
+  } catch { /* o erro aparece ao executar */ }
 }
 async function desenharProjetos(recarregar) {
   const v = $('#v-projetos');
