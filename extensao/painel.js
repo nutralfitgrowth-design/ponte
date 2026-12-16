@@ -327,11 +327,17 @@ function usarProjeto(p) {
   D.projeto = { full: p.full, branch: p.branch || p.padrao, padrao: p.padrao }; guardar('projeto');
   conferirProjeto(D.projeto);
 }
-// Avisa na hora quando o repositório escolhido não é um projeto do Lovable.
-async function conferirProjeto(p) {
+// Avisa na hora quando o repositório escolhido não é um projeto do Lovable
+// e já baixa o projeto, para a alteração começar sem esperar.
+let conferido = 0;
+async function conferirProjeto(p, calado) {
+  if (!gh || !p) return;
+  conferido = Date.now();
   try {
     const e = await gh.estado(p.full, p.branch);
-    if (D.projeto?.full === p.full && !pareceLovable(e.arquivos.keys())) recado(NAO_LOVABLE(p.full), 12000);
+    if (D.projeto?.full !== p.full) return;
+    if (!pareceLovable(e.arquivos.keys())) { if (!calado) recado(NAO_LOVABLE(p.full), 12000); return; }
+    gh.carregar(p.full, e, [...e.arquivos.keys()].filter((c) => legivel(e.arquivos.get(c)))).catch(() => {});
   } catch { /* o erro aparece ao executar */ }
 }
 async function desenharProjetos(recarregar) {
@@ -550,6 +556,8 @@ aplicarConfiguracao(await lerConfiguracao());
 if (D.github) gh = new GitHub(D.github.token);
 $('#pedido').value = D.rascunho;
 $('#tema').onclick = () => { D.tema = D.tema === 'black' ? 'white' : 'black'; guardar('tema'); aplicarTema(); };
+$('#pedido').onfocus = () => { if (Date.now() - conferido > 30000) conferirProjeto(D.projeto, true); };
+conferirProjeto(D.projeto, true);
 $('#pedido').oninput = () => { originalMelhorado = null; mudouPedido(); };
 $('#pedido').onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && exe.fase !== 'rodando') executar(); };
 $('#pedido').onpaste = (e) => { const f = [...e.clipboardData.files]; if (f.length) { e.preventDefault(); anexar(f); } };

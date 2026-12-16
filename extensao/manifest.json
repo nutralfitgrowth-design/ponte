@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Ponte: IA grátis para projetos Lovable",
   "short_name": "Ponte",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Conecte IAs gratuitas ao GitHub do seu projeto Lovable e altere o site por comandos.",
   "minimum_chrome_version": "120",
   "permissions": [
@@ -12,6 +12,7 @@
   ],
   "host_permissions": [
     "https://api.github.com/*",
+    "https://codeload.github.com/*",
     "https://generativelanguage.googleapis.com/*",
     "https://api.groq.com/*",
     "https://openrouter.ai/*",
