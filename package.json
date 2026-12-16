@@ -4,12 +4,17 @@
   "private": true,
   "description": "Extensão do Chrome que usa IAs gratuitas para alterar projetos do Lovable pelo GitHub.",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "teste": "node --test testes/motor.test.mjs",
     "teste:navegador": "node testes/navegador.mjs",
     "icones": "node testes/icones.mjs",
-    "pacote": "cd extensao && zip -qr ../ponte-extensao.zip . -x '.*'"
+    "pacote": "cd extensao && zip -qr ../ponte-extensao.zip . -x '.*'",
+    "teste:gerenciado": "node testes/gerenciado.mjs"
   },
-  "devDependencies": { "puppeteer-core": "26.2.0" }
+  "devDependencies": {
+    "puppeteer-core": "26.2.0"
+  }
 }

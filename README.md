@@ -12,7 +12,20 @@ Extensão do Chrome que usa IAs gratuitas para alterar projetos do Lovable pelo 
 
 Cada computador guarda as próprias conexões. Em um computador novo, refaça a aba Conexões.
 
-### Atualizar
+### Entregar pronta para outra pessoa
+
+Para quem só vai ligar o Lovable, como uma afiliada ou creator:
+
+1. Na sua Ponte, conecte o GitHub e as IAs.
+2. Em **Conexões > Entregar para outra pessoa**, preencha o nome dela e clique em **Baixar configuracao.json**.
+3. Coloque o `configuracao.json` dentro da pasta `extensao` dela, junto do `manifest.json`, antes de carregar no Chrome.
+4. Na Ponte dela, GitHub e IAs aparecem como "Preparado pela Nutralfit". Ela só segue o passo do Lovable.
+
+O Lovable dela precisa ser ligado à conta do GitHub indicada no arquivo. Convide a conta dela para essa organização ou conta no GitHub.
+
+O arquivo tem o token e as chaves: entregue só por canal privado e nunca coloque no GitHub (o `.gitignore` já bloqueia). Prefira criar token e chaves só para ela. Para cortar o acesso, apague-os no site de cada serviço.
+
+## Atualizar
 
 Baixe o ZIP de novo, troque a pasta `extensao` pela nova e clique em recarregar no cartão da Ponte em `chrome://extensions`. As conexões continuam salvas se a pasta ficar no mesmo lugar.
 
@@ -54,6 +67,7 @@ Precisa de Node 20 ou mais novo.
 npm install
 npm run teste                 # motor, sem navegador
 npm run teste:navegador       # percorre a extensão no Chrome for Testing
+npm run teste:gerenciado      # a Ponte de quem recebe a configuração
 ```
 
 O teste no navegador usa GitHub e IAs simulados e salva as telas numa pasta temporária. Se ele não achar o Chrome for Testing, rode `npx @puppeteer/browsers install chrome@stable` ou defina `CHROME` com o caminho do executável.

@@ -3,3 +3,5 @@ node_modules/
 *.zip
 # cópia antiga, descompactada do zip
 /ponte-extensao/
+# chaves de quem recebe a Ponte: nunca vão para o GitHub
+configuracao*.json
