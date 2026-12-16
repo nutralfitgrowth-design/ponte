@@ -1,8 +1,26 @@
 // GitHub e IAs de mentira, em memória, para testar sem chaves reais.
 import { createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
+// Monta um .tar.gz como o do GitHub: cabeçalho global, pasta de cima e um caminho longo em cabeçalho pax.
+export function tarGz(arquivos, topo) {
+  const blocos = [], bloco = (nome, tam, tipo) => {
+    const h = Buffer.alloc(512); h.write(nome.slice(0, 99)); h.write('0000644\0', 100); h.write('0000000\0', 108); h.write('0000000\0', 116);
+    h.write(tam.toString(8).padStart(11, '0') + '\0', 124); h.write('00000000000\0', 136); h.write(tipo, 156); h.write('ustar\0' + '00', 257);
+    h.fill(32, 148, 156); let s = 0; for (const x of h) s += x; h.write(s.toString(8).padStart(6, '0') + '\0 ', 148); return h;
+  };
+  const dados = (b) => Buffer.concat([b, Buffer.alloc((512 - (b.length % 512)) % 512)]);
+  const g = Buffer.from('52 comment=0000000000000000000000000000000000000000\n');
+  blocos.push(bloco('pax_global_header', g.length, 'g'), dados(g), bloco(`${topo}/`, 0, '5'));
+  for (const [p, c] of Object.entries(arquivos)) {
+    const nome = `${topo}/${p}`, b = Buffer.from(c);
+    if (nome.length > 99) { const r = ` path=${nome}\n`; let n = r.length; n += String(n + String(n).length).length; const x = Buffer.from(`${n}${r}`); blocos.push(bloco('PaxHeader', x.length, 'x'), dados(x)); }
+    blocos.push(bloco(nome, b.length, '0'), dados(b));
+  }
+  return gzipSync(Buffer.concat([...blocos, Buffer.alloc(1024)]));
+}
 const sha = (s) => createHash('sha1').update(s).digest('hex');
 export function criar(arquivos) {
-  const S = { blobs: new Map(), trees: new Map(), commits: new Map(), refs: {}, ias: [], pedidos: [], n: 0 };
+  const S = { blobs: new Map(), trees: new Map(), commits: new Map(), refs: {}, ias: [], pedidos: [], n: 0, pacotes: 0, blobsLidos: 0, semPacote: false };
   const blob = (c) => { const k = sha('b' + c); S.blobs.set(k, c); return k; };
   const tree = (m) => { const k = sha(JSON.stringify([...m].sort())); S.trees.set(k, m); return k; };
   const commit = (t, p, msg) => { const k = sha(`c${t}${p}${S.n++}`); S.commits.set(k, { tree: t, parents: p, msg }); return k; };
@@ -20,6 +38,12 @@ export function criar(arquivos) {
       if ((m = p.match(/^\/git\/ref\/heads\/(.+)/))) return S.refs[m[1]] ? ok({ object: { sha: S.refs[m[1]] } }) : ok({ message: 'Not Found' }, 404);
       if (metodo === 'GET' && (m = p.match(/^\/git\/commits\/(.+)/))) return ok({ sha: m[1], tree: { sha: S.commits.get(m[1]).tree } });
       if (metodo === 'GET' && (m = p.match(/^\/git\/trees\/(.+)/))) return ok({ truncated: false, tree: [...S.trees.get(m[1])].map(([path, f]) => ({ path, type: 'blob', ...f })) });
+      if ((m = p.match(/^\/tarball\/(.+)/))) {
+        if (S.semPacote) return ok({ message: 'Not Found' }, 404);
+        S.pacotes++; const t = S.trees.get(S.commits.get(m[1]).tree);
+        return { status: 200, bruto: tarGz(Object.fromEntries([...t].map(([path, f]) => [path, S.blobs.get(f.sha)])), `estudio-teste-repo-${m[1].slice(0, 7)}`) };
+      }
+      if (metodo === 'GET' && (m = p.match(/^\/git\/blobs\/(.+)/))) S.blobsLidos++;
       if (metodo === 'GET' && (m = p.match(/^\/git\/blobs\/(.+)/))) return ok({ content: Buffer.from(S.blobs.get(m[1])).toString('base64').replace(/(.{60})/g, '$1\n') });
       if (p === '/git/blobs') return ok({ sha: blob(b.content) }, 201);
       if (p === '/git/trees') { const t = new Map(S.trees.get(b.base_tree)); for (const x of b.tree) x.sha === null ? t.delete(x.path) : t.set(x.path, { sha: x.sha, mode: x.mode, size: S.blobs.get(x.sha).length }); return ok({ sha: tree(t) }, 201); }

@@ -22,7 +22,7 @@ try {
     if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors });
     const corpo = r.postData() ?? await r.fetchPostData().catch(() => undefined);
     if (r.url().endsWith('/chat/completions') && espera) await new Promise((f) => setTimeout(f, espera));
-    const x = S.responder(r.url(), r.method(), corpo, r.headers().authorization); r.respond({ status: x.status, headers: cors, contentType: 'application/json', body: JSON.stringify(x.json) }).catch(() => {});
+    const x = S.responder(r.url(), r.method(), corpo, r.headers().authorization); r.respond(x.bruto ? { status: 200, headers: cors, contentType: 'application/gzip', body: x.bruto } : { status: x.status, headers: cors, contentType: 'application/json', body: JSON.stringify(x.json) }).catch(() => {});
   });
   const foto = (n) => p.screenshot({ path: `${out}/${n}.png` });
   const tocar = async (t, dentro = 'body') => { const h = await p.waitForFunction((t, d) => [...document.querySelectorAll(`${d} button`)].find((e) => e.offsetParent && !e.disabled && e.textContent.trim().startsWith(t)), { timeout: 5000 }, t, dentro); await h.asElement().click(); };

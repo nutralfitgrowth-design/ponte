@@ -9,7 +9,7 @@ import { diff } from '../extensao/lib/diff.js';
 const repo = 'estudio-teste/clinica-sorriso', branch = 'main';
 function cena(ias, arquivos = PROJETO) {
   const S = criar(arquivos); S.ias = ias;
-  globalThis.fetch = async (u, o = {}) => { o.signal?.throwIfAborted(); const r = S.responder(u, o.method, o.body, o.headers?.Authorization); return new Response(JSON.stringify(r.json), { status: r.status }); };
+  globalThis.fetch = async (u, o = {}) => { o.signal?.throwIfAborted(); const r = S.responder(u, o.method, o.body, o.headers?.Authorization); return new Response(r.bruto ?? JSON.stringify(r.json), { status: r.status }); };
   return { S, gh: new GitHub('token-teste') };
 }
 const gem = (n = '') => ({ gemini: { chave: 'k', modelos: [{ id: `gemini-a${n}`, visao: true }, { id: `gemini-b${n}`, visao: true }] } });
@@ -100,4 +100,25 @@ test('reconhece projeto do Lovable e recusa outro repositório', async () => {
   const { pareceLovable } = await import('../extensao/lib/agente.js');
   assert.ok(pareceLovable(['vite.config.ts', 'src/App.tsx', 'index.html']));
   assert.ok(!pareceLovable(['extensao/manifest.json', 'README.md', 'package.json']));
+});
+
+test('lê o projeto num pacote só, com caminho longo e acentos', async () => {
+  const { lerTar } = await import('../extensao/lib/github.js');
+  const { tarGz } = await import('./simulado.mjs');
+  const { gunzipSync } = await import('node:zlib');
+  const longo = `src/${'pasta-bem-comprida/'.repeat(6)}Ação.tsx`;
+  const arqs = lerTar(new Uint8Array(gunzipSync(tarGz({ 'src/App.tsx': 'oi', [longo]: 'Promoção válida' }, 'dono-repo-abc1234'))));
+  assert.deepEqual([...arqs.keys()], ['src/App.tsx', longo]);
+  assert.equal(new TextDecoder().decode(arqs.get(longo)), 'Promoção válida');
+});
+
+test('usa o pacote e não pede arquivo por arquivo; sem pacote, continua funcionando', async () => {
+  for (const semPacote of [false, true]) {
+    const S = criar(PROJETO); S.semPacote = semPacote; S.ias = [VERDE];
+    globalThis.fetch = async (u, o = {}) => { const r = S.responder(u, o.method, o.body, o.headers?.Authorization); return new Response(r.bruto ?? JSON.stringify(r.json), { status: r.status }); };
+    const r = await propor({ gh: new GitHub('token-teste'), repo: 'estudio-teste/clinica-sorriso', branch: 'main', pedido: 'Deixe o botão "Agendar" verde.', conexoes: { gemini: { chave: 'k', modelos: [{ id: 'gemini-3.5-flash', visao: true }] } }, escolha: 'auto', aoPasso: () => {} });
+    assert.equal(r.tipo, 'proposta');
+    if (semPacote) assert.ok(S.blobsLidos > 3); else { assert.equal(S.pacotes, 1); assert.equal(S.blobsLidos, 0); }
+    assert.equal(S.pedidos[0].reasoning_effort, 'low');
+  }
 });
