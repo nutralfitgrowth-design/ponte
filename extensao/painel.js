@@ -2,7 +2,7 @@ import { GitHub } from './lib/github.js';
 import { PROVEDORES, ORDEM, conectar } from './lib/ia.js';
 import { propor, melhorar, legivel } from './lib/agente.js';
 import { diff } from './lib/diff.js';
-import { GUIAS, chaveTrocada, entrarOpenRouter } from './lib/guias.js';
+import { GUIAS, chaveTrocada, entrarOpenRouter, guiaLovableGerenciado } from './lib/guias.js';
 
 /* ---------- utilidades ---------- */
 const $ = (s) => document.querySelector(s);
@@ -267,7 +267,7 @@ function desenharResultado() {
   const alvo = $('#resultado'), no = (titulo, cor, brilho, ...c) => alvo.replaceChildren(h('article', { class: `no${brilho ? ' brilho' : ''}`, id: 'no-resultado' }, h('h2', { class: 'rotulo' }, ponto(cor), titulo), h('div', { class: 'miolo' }, c)));
   const { fase, r, ent, erro } = exe;
   if (fase === 'nada') {
-    const falta = [[!lovablePronto() && !D.github, 'Ligar o Lovable ao GitHub', 'conexoes', 'lovable'], [!D.github, 'Conectar o GitHub', 'conexoes', 'github'], [!iasOk().length, 'Conectar uma IA gratuita', 'conexoes', 'gemini'], [!D.projeto, 'Escolher o projeto', 'projetos']].filter((x) => x[0]);
+    const falta = [[!lovablePronto() && (!D.github || gerenciado), 'Ligar o Lovable ao GitHub', 'conexoes', 'lovable'], [!D.github, 'Conectar o GitHub', 'conexoes', 'github'], [!iasOk().length, 'Conectar uma IA gratuita', 'conexoes', 'gemini'], [!D.projeto, 'Escolher o projeto', 'projetos']].filter((x) => x[0]);
     if (falta.length) no('Falta para começar', 'amarelo', false, h('div', { class: 'lista' }, falta.map(([, t, v, qual]) => h('button', { type: 'button', class: 'campo seletor', onclick: () => { if (qual) aberta = qual; ir(v); if (qual) $(`#con-${qual}`)?.scrollIntoView({ block: 'start' }); } }, h('span', {}, t), ic('seta')))));
     else alvo.replaceChildren();
   } else if (fase === 'rodando' || fase === 'salvando') {
@@ -285,7 +285,8 @@ function desenharResultado() {
   } else if (fase === 'resposta') {
     no('Resposta', 'azul', false, h('p', { class: 'texto-ia' }, r.texto), h('small', {}, `${curto(r.modelo)}. Nada foi alterado.`));
   } else if (fase === 'erro') {
-    no('Não deu certo', 'vermelho', false, h('p', { class: 'texto-ia' }, erro.message), erro.detalhes?.length > 0 && h('ul', { class: 'detalhes' }, erro.detalhes.slice(0, 8).map((d) => h('li', {}, d))),
+    no('Não deu certo', 'vermelho', false, h('p', { class: 'texto-ia' }, erro.message),
+      gerenciado && /token|chave|recusou/i.test(erro.message) && h('p', { class: 'fraco' }, 'Avise a Nutralfit: a conexão precisa ser renovada por lá.'), erro.detalhes?.length > 0 && h('ul', { class: 'detalhes' }, erro.detalhes.slice(0, 8).map((d) => h('li', {}, d))),
       h('div', { class: 'linha-botoes' }, h('button', { type: 'button', class: 'bot', onclick: executar }, 'Tentar de novo')));
   }
   fios();
@@ -339,7 +340,7 @@ async function desenharProjetos(recarregar) {
     const q = busca.value.toLowerCase(), f = repos.filter((r) => r.full.toLowerCase().includes(q)).slice(0, 80);
     lista.replaceChildren(...(f.length ? f.map((r) => h('button', { type: 'button', class: 'item', 'aria-current': D.projeto?.full === r.full ? 'true' : null, onclick: () => { usarProjeto(r); ir('assistente'); } },
       h('span', {}, h('b', {}, r.nome), h('small', {}, `${r.full.split('/')[0]}, atualizado em ${new Date(r.em).toLocaleDateString('pt-BR')}`)), r.privado && ic('cadeado')))
-      : [h('p', { class: 'fraco' }, repos.length ? 'Nenhum projeto com esse nome.' : `A conta ${D.github.login} ainda não tem projetos que este token alcance. Conecte o projeto a ela no Lovable e toque em Atualizar lista. Se o token foi criado só para alguns repositórios, inclua o novo nele.`)]));
+      : [h('p', { class: 'fraco' }, repos.length ? 'Nenhum projeto com esse nome.' : gerenciado ? `Ainda não há projetos na conta ${gerenciado.dono}. Ligue o seu projeto do Lovable a ela (veja Conexões) e toque em Atualizar lista.` : `A conta ${D.github.login} ainda não tem projetos que este token alcance. Conecte o projeto a ela no Lovable e toque em Atualizar lista. Se o token foi criado só para alguns repositórios, inclua o novo nele.`)]));
   };
   if (D.projeto) {
     const s = h('select', { class: 'campo', 'aria-label': 'Branch', onchange: () => { usarProjeto({ ...D.projeto, branch: s.value }); s.value = D.projeto.branch; aviso(); } }, h('option', { value: D.projeto.branch }, D.projeto.branch));
@@ -358,6 +359,7 @@ const proximaConexao = () => (!lovablePronto() ? 'lovable' : !D.github ? 'github
 
 function desenharConexoes() {
   if (aberta === undefined) aberta = proximaConexao();
+  if (gerenciado) return desenharConexoesGerenciado();
   const pronto = D.github && iasOk().length;
   $('#v-conexoes').replaceChildren(h('h1', { class: 'titulo' }, 'Conexões'),
     pronto && !D.projeto ? h('div', { class: 'faixa' }, h('span', {}, 'Tudo conectado. Agora escolha o projeto que quer alterar.'), h('button', { type: 'button', class: 'gerar', onclick: () => ir('projetos') }, 'Escolher projeto')) : '',
@@ -365,15 +367,71 @@ function desenharConexoes() {
     h('h2', { class: 'grupo' }, 'Inteligência artificial', h('small', {}, 'Conecte pelo menos uma')), ...ORDEM.map(cartaoIA),
     h('h2', { class: 'grupo' }, 'Segurança'),
     h('div', { class: 'miolo' }, h('label', { class: 'interruptor' }, h('span', {}, h('b', { style: 'font-weight:600' }, 'Revisar antes de salvar'), h('br'), h('small', {}, 'Mostra as alterações e só grava no GitHub quando você confirmar.')), h('input', { type: 'checkbox', checked: D.revisar, onchange: (e) => { D.revisar = e.target.checked; guardar('revisar'); } }))),
-    h('p', { class: 'fraco' }, 'As chaves ficam só neste navegador, sem criptografia própria. O código do projeto é enviado à IA que você usar, e planos gratuitos podem usar esse conteúdo para treinar modelos. Arquivos .env nunca são enviados.'));
+    h('p', { class: 'fraco' }, 'As chaves ficam só neste navegador, sem criptografia própria. O código do projeto é enviado à IA que você usar, e planos gratuitos podem usar esse conteúdo para treinar modelos. Arquivos .env nunca são enviados.'),
+    ...(pronto ? [h('h2', { class: 'grupo' }, 'Entregar para outra pessoa'), cartaoEntrega()] : []));
 }
+
+/* ---------- modo gerenciado: quem recebe a Ponte só liga o Lovable ---------- */
+let gerenciado = null; // { para, dono } quando a pasta traz configuracao.json
+
+async function lerConfiguracao() {
+  try { const r = await fetch(chrome.runtime.getURL('configuracao.json'), { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; }
+}
+function aplicarConfiguracao(c) {
+  if (!c?.github?.token || !c.ias || !ORDEM.some((p) => c.ias[p])) return;
+  gerenciado = { para: c.para || '', dono: c.githubDono || c.github.login || 'Nutralfit' };
+  if (D.github?.token !== c.github.token) { D.github = { token: c.github.token, login: c.github.login || gerenciado.dono }; D.projeto = null; }
+  for (const p of ORDEM) {
+    const k = c.ias[p];
+    if (!k) { delete D.ias[p]; continue; }
+    if (D.ias[p]?.chave !== k.chave || D.ias[p]?.base !== k.base) D.ias[p] = { chave: k.chave, base: k.base, modelos: k.modelos || [], em: 0 };
+  }
+  if (D.modelo !== 'auto' && !D.ias[D.modelo.split('|')[0]]) D.modelo = 'auto';
+  guardar('github', 'ias', 'projeto', 'modelo');
+}
+function desenharConexoesGerenciado() {
+  const g = gerenciado, nomes = iasOk().map((p) => PROVEDORES[p].nome).join(', ');
+  $('#v-conexoes').replaceChildren(h('h1', { class: 'titulo' }, 'Conexões'),
+    h('div', { class: 'faixa' }, h('span', {}, `Esta Ponte foi preparada pela Nutralfit${g.para ? ` para ${g.para}` : ''}. Você só precisa ligar o seu projeto do Lovable.`)),
+    lovablePronto() && !D.projeto ? h('div', { class: 'faixa' }, h('span', {}, 'Agora escolha o projeto que quer alterar.'), h('button', { type: 'button', class: 'gerar', onclick: () => ir('projetos') }, 'Escolher projeto')) : '',
+    h('h2', { class: 'grupo' }, 'Seu projeto'), cartaoLovable(),
+    h('h2', { class: 'grupo' }, 'Preparado pela Nutralfit'),
+    cartaoPronto('github', 'GitHub', `Conta ${g.dono}`),
+    cartaoPronto('ias', 'Inteligência artificial', nomes || 'Nenhuma IA na configuração'),
+    h('div', { class: 'miolo' }, h('label', { class: 'interruptor' }, h('span', {}, h('b', { style: 'font-weight:600' }, 'Revisar antes de salvar'), h('br'), h('small', {}, 'Mostra as alterações e só grava quando você confirmar.')), h('input', { type: 'checkbox', checked: D.revisar, onchange: (e) => { D.revisar = e.target.checked; guardar('revisar'); } }))),
+    h('p', { class: 'fraco' }, 'Se aparecer erro de token ou de chave, avise a Nutralfit: a conexão precisa ser renovada por lá.'));
+}
+
+function cartaoEntrega() {
+  const para = h('input', { class: 'campo', maxlength: '60', placeholder: 'Ex.: Ana Souza', 'aria-label': 'Nome de quem vai usar' });
+  const dono = h('input', { class: 'campo', value: D.github.login, spellcheck: 'false', 'aria-label': 'Conta do GitHub onde ela vai ligar o Lovable' });
+  const baixar = () => {
+    const cfg = { versao: 1, para: para.value.trim(), githubDono: dono.value.trim() || D.github.login, geradoEm: new Date().toISOString(),
+      github: { token: D.github.token, login: D.github.login },
+      ias: Object.fromEntries(iasOk().map((p) => [p, { chave: D.ias[p].chave, base: D.ias[p].base, modelos: D.ias[p].modelos }])) };
+    const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' })), download: 'configuracao.json' });
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    recado('Arquivo gerado. Coloque dentro da pasta extensao de quem vai usar.');
+  };
+  return h('article', { class: 'no', id: 'con-entrega' }, h('h3', { class: 'rotulo' }, ponto('azul'), 'Configuração pronta'),
+    h('div', { class: 'miolo' },
+      h('p', { class: 'fraco' }, 'Gera um arquivo com este GitHub e estas IAs. Na Ponte de quem receber, só falta ligar o Lovable.'),
+      h('label', { class: 'campo-rot' }, 'Nome de quem vai usar', para),
+      h('label', { class: 'campo-rot' }, 'Conta do GitHub onde ela vai ligar o Lovable', dono),
+      h('ol', { class: 'guia' },
+        h('li', {}, h('b', {}, 'Baixe o arquivo'), h('button', { type: 'button', class: 'gerar', onclick: baixar }, 'Baixar configuracao.json')),
+        h('li', {}, h('b', {}, 'Coloque dentro da pasta extensao'), h('p', {}, 'Junto do manifest.json, na pasta que ela vai carregar no Chrome.')),
+        h('li', {}, h('b', {}, 'Entregue por um canal privado'), h('p', {}, 'O arquivo tem o token e as chaves. Nunca coloque no GitHub nem em grupos.'))),
+      h('p', { class: 'fraco' }, 'Para cancelar o acesso dela, apague o token e as chaves no site de cada serviço. O ideal é criar chaves só para ela.')));
+}
+
 function conectou() {
   aberta = proximaConexao(); desenharConexoes();
   (aberta ? $(`#con-${aberta}`) : $('#v-conexoes .faixa'))?.scrollIntoView({ block: aberta ? 'start' : 'nearest' });
 }
 
 const cartaoPronto = (id, nome, texto, botao, acao) => h('article', { class: 'no', id: `con-${id}` }, h('h3', { class: 'rotulo' }, ponto('verde'), nome, h('span', { class: 'estado ok' }, id === 'lovable' ? 'Feito' : 'Conectado')),
-  h('div', { class: 'miolo feito' }, h('p', {}, texto), h('button', { type: 'button', class: 'link', 'aria-label': `${botao} ${nome}`, onclick: acao }, botao)));
+  h('div', { class: 'miolo feito' }, h('p', {}, texto), botao && h('button', { type: 'button', class: 'link', 'aria-label': `${botao} ${nome}`, onclick: acao }, botao)));
 const cartaoAberto = (id, nome, sub, ...c) => h('details', { class: 'no', id: `con-${id}`, name: 'conexao', open: aberta === id, ontoggle: (e) => { if (e.target.open) aberta = id; else if (aberta === id) aberta = null; } },
   h('summary', { class: 'rotulo' }, ponto('vazio'), nome, h('span', { class: 'estado' }, sub), ic('abaixo')), h('div', { class: 'miolo' }, c));
 
@@ -381,7 +439,7 @@ async function copiar(t, b) {
   try { await navigator.clipboard.writeText(t); b.replaceChildren('Copiado'); } catch { recado('Não consegui copiar. Selecione o texto e copie.'); return; }
   setTimeout(() => b.replaceChildren(ic('copiar'), 'Copiar'), 1800);
 }
-const guia = (id, fim) => h('ol', { class: 'guia' }, GUIAS[id].map((p, i, l) => {
+const guia = (id, fim) => h('ol', { class: 'guia' }, (Array.isArray(id) ? id : GUIAS[id]).map((p, i, l) => {
   const cmd = p.copiar?.();
   return h('li', {}, h('b', {}, p.t), p.d && h('p', {}, p.d),
     p.link && h('a', { class: 'ir', href: p.link[1], target: '_blank', rel: 'noopener' }, p.link[0], ic('fora')),
@@ -406,8 +464,9 @@ function conferirChave(id, chave) {
 }
 
 function cartaoLovable() {
-  if (lovablePronto()) return cartaoPronto('lovable', 'Lovable', 'Projeto ligado ao GitHub', 'Ver passos', () => folha('Ligar o Lovable ao GitHub', h('div', { class: 'miolo' }, guia('lovable'))));
-  return cartaoAberto('lovable', 'Lovable', 'Passo 1', guia('lovable', h('button', { type: 'button', class: 'gerar', onclick: () => { D.lovableOk = true; guardar('lovableOk'); conectou(); } }, 'Já conectei')));
+  const passos = gerenciado ? guiaLovableGerenciado(gerenciado.dono) : 'lovable';
+  if (lovablePronto()) return cartaoPronto('lovable', 'Lovable', 'Projeto ligado ao GitHub', 'Ver passos', () => folha('Ligar o Lovable ao GitHub', h('div', { class: 'miolo' }, guia(passos))));
+  return cartaoAberto('lovable', 'Lovable', gerenciado ? 'Seu único passo' : 'Passo 1', guia(passos, h('button', { type: 'button', class: 'gerar', onclick: () => { D.lovableOk = true; guardar('lovableOk'); conectou(); } }, 'Já conectei')));
 }
 function cartaoGitHub() {
   if (D.github) return cartaoPronto('github', 'GitHub', `Conta ${D.github.login}`, 'Desconectar', () => { if (ocupado()) return recado('Espere a alteração atual terminar.'); D.lovableOk = lovablePronto(); D.github = null; gh = null; repos = null; D.projeto = null; guardar('github', 'projeto', 'lovableOk'); aberta = 'github'; desenharConexoes(); });
@@ -479,6 +538,7 @@ async function atualizarModelos() {
   if (vista === 'assistente') desenharAssistente();
 }
 Object.assign(D, await chrome.storage.local.get(Object.keys(D)));
+aplicarConfiguracao(await lerConfiguracao());
 if (D.github) gh = new GitHub(D.github.token);
 $('#pedido').value = D.rascunho;
 $('#tema').onclick = () => { D.tema = D.tema === 'black' ? 'white' : 'black'; guardar('tema'); aplicarTema(); };
