@@ -67,5 +67,14 @@ try {
     const ruins = await p.evaluate((t) => { document.documentElement.dataset.tema = t; const g = getComputedStyle(document.documentElement), L = (h) => { const c = h.trim().match(/\w\w/g).map((x) => { x = parseInt(x, 16) / 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }; const out = [];
       for (const f of ['--texto', '--texto-2', '--ok', '--erro', '--link']) for (const b of ['--fundo', '--no', '--miolo', '--campo', '--campo-2']) { const a = L(g.getPropertyValue(f)), c = L(g.getPropertyValue(b)), r = (Math.max(a, c) + .05) / (Math.min(a, c) + .05); if (r < 4.5) out.push(`${f}/${b} ${r.toFixed(2)}`); } return out; }, t); console.log('contraste', t, ruins);
   }
+  // gera a configuração para a creator, usada depois por testes/gerenciado.mjs
+  await p.evaluate(() => { document.documentElement.dataset.tema = 'black'; window.__cfg = null; HTMLAnchorElement.prototype.click = function () { if (this.download) fetch(this.href).then((r) => r.text()).then((t) => { window.__cfg = t; }); }; });
+  await tocar('Conexões', '#doca'); await p.type('[aria-label="Nome de quem vai usar"]', 'Ana Souza');
+  await p.evaluate(() => document.querySelector('#con-entrega').scrollIntoView()); await foto('17-entrega');
+  await tocar('Baixar configuracao.json');
+  const cfg = JSON.parse(await (await p.waitForFunction(() => window.__cfg, { timeout: 5000 })).jsonValue());
+  assert.equal(cfg.para, 'Ana Souza'); assert.equal(cfg.github.token, 'token-teste'); assert.equal(cfg.githubDono, 'estudio-teste');
+  assert.equal(cfg.ias.gemini.chave, 'k'); assert.equal(cfg.ias.openrouter.chave, 'sk-or-v1-teste'); assert.ok(cfg.ias.gemini.modelos.length);
+  fs.writeFileSync(`${out}/configuracao.json`, JSON.stringify(cfg));
   assert.deepEqual(erros, []); console.log(`FLUXO OK. Telas em ${out}`);
 } catch (e) { const ps = await b.pages(); await ps.at(-1).screenshot({ path: `${out}/falha.png` }); throw e; } finally { await b.close(); }
