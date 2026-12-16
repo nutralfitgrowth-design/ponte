@@ -1,0 +1,5 @@
+.DS_Store
+node_modules/
+*.zip
+# cópia antiga, descompactada do zip
+/ponte-extensao/
