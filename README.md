@@ -27,7 +27,14 @@ O arquivo tem o token e as chaves: entregue só por canal privado e nunca coloqu
 
 ## Atualizar
 
-Baixe o ZIP de novo, troque a pasta `extensao` pela nova e clique em recarregar no cartão da Ponte em `chrome://extensions`. As conexões continuam salvas se a pasta ficar no mesmo lugar.
+As conexões ficam guardadas no Chrome e continuam depois da atualização, desde que a pasta seja a mesma:
+
+1. Baixe o ZIP de novo e descompacte.
+2. Abra a pasta `extensao` nova, selecione tudo e copie.
+3. Cole dentro da pasta `extensao` que já está instalada, substituindo os arquivos. Não carregue uma pasta nova no Chrome: em outro lugar, a Ponte vira outra extensão e perde as conexões.
+4. Em `chrome://extensions`, clique em recarregar (a seta circular) no cartão da Ponte.
+
+A versão aparece no cartão da Ponte em `chrome://extensions`.
 
 ![Versão black](previa/black.png)
 ![Versão white](previa/white.png)

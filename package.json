@@ -1,6 +1,6 @@
 {
   "name": "ponte",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Extensão do Chrome que usa IAs gratuitas para alterar projetos do Lovable pelo GitHub.",
   "type": "module",
